@@ -25,6 +25,15 @@ https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/Shadowrocket
 
 V2 中的 ChatGPT Voice IP 来自 OpenAI 官方 `chatgpt-voice.json`。GitHub Actions 每天检查一次；只有官方 IP 发生变化时才会更新 `rules/ChatGPT-Voice.list`。语音优先使用 UDP 3478，代理节点需要支持 UDP 才能获得更好的通话质量。
 
+## Claude Duet 使用配置分流
+
+App Store ID `6803276000` 对应 Claude Duet。Apple 的通用链接记录确认，iOS 的邮件登录和邀请链接使用 `claude.ai` 与 `claude.app`。V2 对这两个域名及其子域优先使用 `PROXY` 与远程 DNS，覆盖 Claude 官方文档列出的动态预览地址 `*.livepreview.claude.app`。[App Store](https://apps.apple.com/us/app/claude-duet-by-anthropic/id6803276000) · [Apple 的 claude.ai 关联记录](https://app-site-association.cdn-apple.com/a/v1/claude.ai) · [Apple 的 claude.app 关联记录](https://app-site-association.cdn-apple.com/a/v1/claude.app) · [Claude 网络要求](https://code.claude.com/docs/en/desktop#network-access-requirements)
+
+- 登录网页使用的 `hcaptcha.com` 和其动态资源子域走代理。该服务也供其他网站使用。[Claude 网络要求](https://code.claude.com/docs/en/desktop#network-access-requirements) · [hCaptcha 开发指南](https://docs.hcaptcha.com/#content-security-policy-settings)
+- 可选的 Shop Pay 授权入口 `shop.app`、`shop.com` 按主机名代理，Stripe Link 的 `app.link.com` 由 `link.com` 规则覆盖。[Duet 的 Shop Pay 说明](https://support.claude.com/en/articles/17666489-how-to-use-shop-pay-with-claude-duet) · [Shop Pay 结账入口](https://shopify.dev/docs/agents/carts-and-checkout/shop-pay-handler) · [Shop 网页说明](https://help.shop.app/en/shop/shopping/shop-on-the-web) · [Duet 的 Link 说明](https://support.claude.com/en/articles/17666484-how-to-use-link-by-stripe-with-claude-duet)
+
+更新 V2 后，将 Shadowrocket 的“全局路由”设为“配置”。登录后的语音通话、文件预览和后台重连仍需在已获邀请的设备上验证。账号能否使用 Duet 取决于 Anthropic 的预览资格、支持地区和账号政策。[Claude Duet 官方使用说明](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet)
+
 ## 快捷指令获取 LifeCal 日历图片
 
 V2 为 `lifecal-virid.vercel.app` 配置了精确的 `PROXY` 与远程 DNS 规则，优先于广告和通用分流规则。仅匹配这个站点；`/days` 路径及图片尺寸参数保留在快捷指令的 URL 中。
@@ -63,8 +72,8 @@ Muse 的手机 App 和网页会[直接连接个人云端虚拟机](https://resea
 - ChatGPT/OpenAI 的登录、接口、静态资源、WebSocket、iOS 设备校验和 Google 登录链路统一使用 `PROXY` 与远程 DNS，避免规则模式下混用大陆直连 IP 和代理 IP。
 - GitHub 云端配置和远程规则使用的 `raw.githubusercontent.com`、`*.githubusercontent.com` 精确走 `PROXY`，避免大陆直连 GitHub Raw 时更新偶发失败；普通 GitHub 网站不会因此全部消耗代理流量。
 - iOS 系统认证网页会话不再旁路 Shadowrocket；`auth.openai.com`、`setup.auth.openai.com`、`auth0.openai.com` 以及当前 Cloudflare 别名均有最优先代理兜底。
-- Claude 登录、聊天和文件使用的 `claude.ai`、`claude.com`、`anthropic.com`、`claudeusercontent.com`，以及[交互卡片](https://claude.com/docs/connectors/building/mcp-apps/getting-started)使用的独立域名 `claudemcpcontent.com`，都按父域名优先走 `PROXY` 与远程 DNS，包含其未来新增的子域名。[iPhone / iPad 也支持对话内的交互卡片](https://support.claude.com/en/articles/13454812-use-interactive-connectors-in-claude)。
-- Claude 链接的第一跳也按主机名精确代理：`claude.new`、`www.claude.new`、`claude.app`、`clau.de`，以及仍能跳转到 `claude.ai/public/artifacts/…` 的旧作品链接 `claude.site/artifacts/…`。这些是网页入口，不代表每次启动 App 都会访问。第三方网站、新的独立域名和仅有 IP 的连接不会因名称相似自动走 Claude 规则；本次没有改变公共 CDN、Apple 服务或国内下载的分流。
+- Claude 登录、聊天和文件使用的 `claude.ai`、`claude.com`、`claude.app`、`anthropic.com`、`claudeusercontent.com`，以及交互卡片使用的 `claudemcpcontent.com`，都按父域名优先走 `PROXY` 与远程 DNS。[交互卡片开发指南](https://claude.com/docs/connectors/building/mcp-apps/getting-started) · [iPhone / iPad 交互卡片说明](https://support.claude.com/en/articles/13454812-use-interactive-connectors-in-claude)
+- `claude.new`、`www.claude.new`、`clau.de` 和旧作品链接 `claude.site` 的第一跳也按主机名精确代理。
 - Gemini、Google 登录及常用图片、视频和资源域名统一使用 `PROXY` 与远程 DNS。
 - Steam 商店、登录、社区、聊天和网页静态资源使用 `PROXY` 与远程 DNS；游戏下载、客户端更新、直播/预告片媒体、用户图片及中国大陆内容节点优先 `DIRECT`，避免大型游戏和视频占用代理额度。游戏服务器流量未做整段代理，继续由直连兜底以降低延迟。
 - Riot Mobile（拳头 App）只将国际账号登录、配置、社交和战绩等小流量接口交给 `PROXY`；中国 App Store 的《英雄联盟手游》资源包、腾讯游戏下载域名以及 Riot/LoL 公共静态资源优先 `DIRECT`，不再使用会误伤国服下载的整个 `riotgames.com` 父域名代理。

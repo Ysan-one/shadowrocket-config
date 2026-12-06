@@ -57,7 +57,9 @@ def validate_claude_mobile_paths(rules: list[tuple[int, str]]) -> None:
         "mcp-proxy.anthropic.com", "example.frame.claudeusercontent.com",
         "example.claudemcpcontent.com", "accounts.google.com", "oauth2.googleapis.com",
         "challenges.cloudflare.com", "claude.new", "www.claude.new", "claude.app",
-        "clau.de", "claude.site",
+        "clau.de", "claude.site", "www.claude.app", "example.livepreview.claude.app",
+        "hcaptcha.com", "js.hcaptcha.com", "newassets.hcaptcha.com",
+        "shop.app", "shop.com", "app.link.com",
     }
     for number, line in rules:
         kind, value, *options = (part.strip() for part in line.split(","))
