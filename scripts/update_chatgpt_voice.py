@@ -33,7 +33,7 @@ def extract_networks(payload: dict) -> list[ipaddress._BaseNetwork]:
             continue
         networks.add(ipaddress.ip_network(value, strict=True))
 
-    if not 1 <= len(networks) <= 512:
+    if not 1 <= len(networks) <= 2048:
         raise ValueError(f"unexpected prefix count: {len(networks)}")
     return sorted(networks, key=lambda network: (network.version, int(network.network_address), network.prefixlen))
 

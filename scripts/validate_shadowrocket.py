@@ -294,7 +294,7 @@ def validate_voice_rules() -> None:
             fail(f"{VOICE_RULES}:{number}: wrong rule type")
         networks.append(ipaddress.ip_network(fields[1], strict=True))
 
-    if not 1 <= len(networks) <= 512:
+    if not 1 <= len(networks) <= 2048:
         fail(f"unexpected ChatGPT Voice rule count: {len(networks)}")
     if len(networks) != len(set(networks)):
         fail("ChatGPT Voice list contains duplicates")
