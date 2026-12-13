@@ -35,7 +35,7 @@ V2 中的 ChatGPT Voice IP 来自 OpenAI 官方 `chatgpt-voice.json`。GitHub Ac
 | 美团外卖、京东外卖与配送 | `waimai.meituan.com`、`verify.meituan.com`、`www.jddj.com`、`www.imdada.cn` |
 | 滴滴、花小猪、曹操、T3、哈啰等 | `gwp.xiaojukeji.com`、`hxz.hongyibo.com.cn`、`mobile.caocaokeji.cn`、`www.t3go.cn`、`m.hellobike.com` |
 | 高德、腾讯和百度定位 | `apilocate.amap.com`、`apis.map.qq.com`、`loc.map.baidu.com` |
-| 支付、号码认证和设备校验 | `mobilegw.alipay.com`、`pay.weixin.qq.com`、`wallet.95516.com`、`wap.cmpassport.com`、`ynuf.aliapp.org` |
+| 支付、号码认证和设备校验 | `mobilegw.alipay.com`、`pay.weixin.qq.com`、`wallet.95516.com`、`wap.cmpassport.com`、`id.189.cn`、`id.dlife.cn`、`e.dlife.cn`、`ynuf.aliapp.org` |
 
 V2 把上述服务的直连规则放在代理关键词和广告名单之前。淘宝闪购的几个核心域名还通过 `skip-proxy` 跳过系统 HTTP 代理接口，交给 Shadowrocket 的 TUN 接口按 `DIRECT` 连接。淘宝、京东、支付宝等共用域名的活动弹层、广告和统计请求也可能恢复。其他域名继续按原规则分流。单独安装的模块优先级可能高于本配置。
 
@@ -51,9 +51,11 @@ V2 把上述服务的直连规则放在代理关键词和广告名单之前。�
 
 国服入口、QQ 和微信授权、游戏内活动、GCloud 更新及腾讯游戏语音相关域名在代理和广告名单之前匹配 `DIRECT`。例如 `lolm.qq.com`、`lolm.lv.game.qq.com`、`game.weixin.qq.com`、`game.gtimg.cn` 和 `gmeconf.qcloud.com`。使用这些共享服务的其他 App 也会直连。Riot Mobile 国际账号接口仍走代理，第三方统计域名仍按广告规则处理。
 
+国服活动登录、自助查询和 QQ 分享使用的 `login.game.qq.com`、`milo.qq.com`、`open.mobile.qq.com`、`cgi.connect.qq.com`，以及客服使用的 `kf.qq.com` 和 `kf-ui.cdn-go.cn`，都按完整主机名优先直连。
+
 腾讯游戏语音使用动态 IP。对局或语音连接若只显示 IP，仍按 IP 规则分流，未匹配的流量由 `FINAL,DIRECT` 直连。可在“数据 → 代理”查看登录、更新、对局和语音期间的实际策略。公开网页和 SDK 文档无法覆盖每一局的服务器地址。
 
-[腾讯国服官网](https://lolm.qq.com/main.html) · [Apple 通用链接关联记录](https://app-site-association.cdn-apple.com/a/v1/lolm.qq.com) · [腾讯游戏资源更新](https://gcloud.tencent.com/pages/products/dolphin.html) · [腾讯游戏语音](https://gcloud.tencent.com/pages/products/gvoice.html) · [腾讯云 GME 网络要求](https://www.tencentcloud.com/zh/document/product/607/35232)
+[腾讯国服官网](https://lolm.qq.com/main.html) · [Apple 通用链接关联记录](https://app-site-association.cdn-apple.com/a/v1/lolm.qq.com) · [腾讯游戏资源更新](https://gcloud.tencent.com/pages/products/dolphin.html) · [腾讯游戏语音](https://gcloud.tencent.com/pages/products/gvoice.html) · [腾讯云 GME 中国站网络要求](https://cloud.tencent.com/document/product/607/51461) · [国际站网络要求](https://www.tencentcloud.com/zh/document/product/607/35232)
 
 ## Claude Duet 使用配置分流
 
@@ -99,7 +101,7 @@ Muse 的手机 App 和网页会[直接连接个人云端虚拟机](https://resea
 - 未命中优先规则的广告和跟踪域名继续使用 `REJECT`。
 - GFW 黑名单中的站点使用 `PROXY`。
 - RevenueCat 的 `api.revenuecat.com` 和官方备用接口 `api.rc-backup.com` 在广告规则之前使用 `PROXY` 与远程 DNS，改善会员状态、购买验证和恢复购买的连接可靠性；仅匹配这两个接口，不改变 App Store 下载或 iCloud 同步的分流。
-- ChatGPT/OpenAI 的登录、接口、静态资源、WebSocket、iOS 设备校验和 Google 登录链路统一使用 `PROXY` 与远程 DNS，避免规则模式下混用大陆直连 IP 和代理 IP。
+- ChatGPT/OpenAI 的登录、接口、静态资源、WebSocket、iOS 设备校验和 Google 登录链路统一使用 `PROXY` 与远程 DNS，避免规则模式下混用大陆直连 IP 和代理 IP。访问 `searchgpt.com`、`sora.com` 和 `www.sora.com` 时，首次跳转也使用代理与远程 DNS。
 - GitHub 云端配置和远程规则使用的 `raw.githubusercontent.com`、`*.githubusercontent.com` 精确走 `PROXY`，避免大陆直连 GitHub Raw 时更新偶发失败；普通 GitHub 网站不会因此全部消耗代理流量。
 - iOS 系统认证网页会话不再旁路 Shadowrocket；`auth.openai.com`、`setup.auth.openai.com`、`auth0.openai.com` 以及当前 Cloudflare 别名均有最优先代理兜底。
 - Claude 登录、聊天和文件使用的 `claude.ai`、`claude.com`、`claude.app`、`anthropic.com`、`claudeusercontent.com`，以及交互卡片使用的 `claudemcpcontent.com`，都按父域名优先走 `PROXY` 与远程 DNS。[交互卡片开发指南](https://claude.com/docs/connectors/building/mcp-apps/getting-started) · [iPhone / iPad 交互卡片说明](https://support.claude.com/en/articles/13454812-use-interactive-connectors-in-claude)
@@ -114,7 +116,8 @@ Muse 的手机 App 和网页会[直接连接个人云端虚拟机](https://resea
 - Apple Music 的歌曲、无损音频、资料和苹果 CDN 使用 `DIRECT`；切换中区或美区 Apple ID 不会改变分流结果。QQ 音乐、网易云、酷狗等国内音乐服务继续由国内规则直连。
 - Apple 播客的苹果目录、封面、进度同步、苹果 CDN 和常见第三方节目托管平台使用 `DIRECT`；播客广告规则仍然优先于平台直连规则。
 - 神州租车、雪球、主要中国大陆银行、银联和互联网银行的核心域名放在广告规则之前显式 `DIRECT`；雪球另有专用远程列表补充相关证券和基金域名。
-- 微信图片、视频、文件、支付、小程序及语音/视频通话使用专用域名和腾讯微信 ASN 规则提前锁定为 `DIRECT`，避免未来通用海外名单变化误占代理流量；列表不含宽泛的微信 `USER-AGENT` 规则，因此不会把微信内打开的所有海外网页强制直连。
+- 微信支付、小程序和登录接口优先直连。微信图片、视频、文件和通话继续使用微信专用名单及 ASN 规则。微信与 QQ 内打开的外部链接按目标地址分流。通用中国大陆规则使用[不含客户端匹配的 China.list](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Clash/China/China.list)。原名单中其他 26 条 `USER-AGENT` 直连规则保留在主配置内，随 V2 更新。
+- 只给 UC 首页 `ucweb.com` 和百度地图文档资源 `mapopen-docs-assets.bj.bcebos.com` 增加精确直连例外。其他 UC 子域和共享存储主机仍受广告规则过滤。
 - 国内 App 开屏广告和常见广告 SDK 使用 AdvertisingLite 远程规则在本机 `REJECT`，另保留两条优酷广告拦截规则。配置不启用 MITM，无需安装解密证书。
 - 未匹配的站点最终使用 `DIRECT`。
 - 百度、哔哩哔哩、高德、淘宝、微信、京东、国内视频、夸克等常用国内服务设置了显式 `DIRECT` 保护。

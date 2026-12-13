@@ -3,18 +3,25 @@
 
 from __future__ import annotations
 
+from fnmatch import fnmatchcase
 import ipaddress
 from pathlib import Path
 import sys
+from urllib.parse import unquote
 
 
 CONFIG = Path("Shadowrocket-v2.conf")
+UPDATE_URL = "https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/Shadowrocket-v2.conf"
 VOICE_RULES = Path("rules/ChatGPT-Voice.list")
 VOICE_RULE_URL = "https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/rules/ChatGPT-Voice.list"
 PODCAST_RULES = Path("Apple-Podcasts-Direct.list")
 WECHAT_RULE_URL = (
     "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/"
     "rule/Clash/WeChat/WeChat.list"
+)
+CHINA_RULE_URL = (
+    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/"
+    "rule/Clash/China/China.list"
 )
 ADULT_RULE_URL = (
     "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/"
@@ -95,11 +102,13 @@ def validate_local_services(general: list[tuple[int, str]], rules: list[tuple[in
     for _, line in general:
         key, sep, value = line.partition("=")
         if sep:
-            settings[key.strip().lower()] = value.strip().lower()
-    if settings.get("dns-direct-fallback-proxy") != "false":
+            settings[key.strip().lower()] = value.strip()
+    if settings.get("dns-direct-fallback-proxy", "").lower() != "false":
         fail("direct DNS failures must not fall back to the proxy")
+    if settings.get("update-url") != UPDATE_URL:
+        fail("V2 update-url must point to the main branch subscription")
 
-    skipped = {item.strip() for item in settings.get("skip-proxy", "").split(",")}
+    skipped = {item.strip().lower() for item in settings.get("skip-proxy", "").split(",")}
     core = {"ele.me", "elenet.me", "elemecdn.com", "taobao.com", "lolm.qq.com"}
     for domain in core:
         if not {domain, "*." + domain} <= skipped:
@@ -117,6 +126,7 @@ def validate_local_services(general: list[tuple[int, str]], rules: list[tuple[in
         "hxz.hongyibo.com.cn", "www.t3go.cn", "mobile.caocaokeji.cn", "m.hellobike.com",
         "apilocate.amap.com", "apiinit.amap.com", "restapi.amap.com", "is.autonavi.com",
         "apis.map.qq.com", "mapapi.qq.com", "loc.map.baidu.com", "lc.map.baidu.com",
+        "mapopen-docs-assets.bj.bcebos.com", "id.189.cn", "id.dlife.cn", "e.dlife.cn",
         "amdc.alipay.com", "ynuf.alipay.com", "gw.alipayobjects.com", "pay.weixin.qq.com",
         "servicewechat.com", "wallet.95516.com", "wap.cmpassport.com", "opencloud.wostore.cn",
         "e.189.cn", "turing.captcha.qcloud.com", "gcaptcha4.geetest.com", "ac.dun.163yun.com",
@@ -137,6 +147,8 @@ def validate_wild_rift_paths(rules: list[tuple[int, str]]) -> None:
         "lolm.lv.game.qq.com", "lolm.icreate.qq.com", "lol.sw.game.qq.com", "mlol.qt.qq.com",
         "apps.game.qq.com", "ams.game.qq.com", "gameact.qq.com", "static.gametalk.qq.com",
         "trpc.gamecenter.qq.com", "ssl.ptlogin2.qq.com", "openmobile.qq.com", "graph.qq.com",
+        "login.game.qq.com", "milo.qq.com", "open.mobile.qq.com", "cgi.connect.qq.com",
+        "kf.qq.com", "kf-ui.cdn-go.cn",
         "open.weixin.qq.com", "game.weixin.qq.com", "js.aq.qq.com", "pub.idqqimg.com",
         "ossweb-img.qq.com", "gpcd.gtimg.cn", "vm.gtimg.cn", "tc-cn-pub-1258390525.file.myqcloud.com",
         "tcloud.tim.qq.com", "yun.tim.qq.com", "gmeconf.qcloud.com", "gmeosconf.qcloud.com",
@@ -178,6 +190,16 @@ def validate_config() -> None:
         if fields[2] not in POLICIES:
             fail(f"{CONFIG}:{number}: unsupported policy {fields[2]}")
 
+        # The old China feed also matched external pages opened in WeChat and QQ.
+        if rule_type == "USER-AGENT" and fields[2] == "DIRECT":
+            pattern = unquote(fields[1]).lower()
+            clients = (
+                "wechat/8.0", "micromessenger/8.0", "micromessenger client",
+                "micromessengerclient/8.0", "qq/9.0",
+            )
+            if any(fnmatchcase(client, pattern) for client in clients):
+                fail(f"{CONFIG}:{number}: route WeChat and QQ links by destination")
+
         key = (rule_type, fields[1].lower())
         if key in seen:
             previous_number, previous_policy = seen[key]
@@ -190,6 +212,9 @@ def validate_config() -> None:
     validate_local_services(lines[:rule_index], rules)
     validate_wild_rift_paths(rules)
     validate_claude_mobile_paths(rules)
+    validate_first_routes(
+        rules, {"searchgpt.com", "sora.com", "www.sora.com"}, ["PROXY", "force-remote-dns"]
+    )
 
     required = {
         ("DOMAIN", "raw.githubusercontent.com"): "PROXY",
@@ -280,8 +305,6 @@ def validate_config() -> None:
     config_text = CONFIG.read_text(encoding="utf-8")
     if f"RULE-SET,{VOICE_RULE_URL},PROXY" not in active_text.splitlines():
         fail("ChatGPT Voice rule set is not routed through PROXY")
-    if "main/Shadowrocket-v2.conf" not in config_text:
-        fail("V2 update-url is missing")
 
     ordered_markers = [
         "DOMAIN-SUFFIX,lolm.qq.com,DIRECT",
@@ -313,14 +336,22 @@ def validate_config() -> None:
         "DOMAIN-SUFFIX,zuche.com,DIRECT",
         "DOMAIN-SUFFIX,xueqiu.com,DIRECT",
         "DOMAIN-SUFFIX,icbc.com.cn,DIRECT",
+        "DOMAIN,ucweb.com,DIRECT",
         "RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/AdvertisingLite/AdvertisingLite.list,REJECT",
         f"RULE-SET,{WECHAT_RULE_URL},DIRECT",
         "DOMAIN-SUFFIX,onlyfans.com,PROXY,force-remote-dns",
         "DOMAIN-SUFFIX,fansly.com,PROXY,force-remote-dns",
         f"RULE-SET,{ADULT_RULE_URL},PROXY",
         "RULE-SET,https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/Apple-Podcasts-Direct.list,DIRECT",
+        "DOMAIN-SUFFIX,ucweb.com,DIRECT",
+        f"RULE-SET,{CHINA_RULE_URL},DIRECT",
+        "RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Proxy/Proxy.list,PROXY",
     ]
-    positions = [config_text.index(marker) for marker in ordered_markers]
+    rule_lines = {line: number for number, line in rules}
+    for marker in ordered_markers:
+        if marker not in rule_lines:
+            fail(f"missing required rule: {marker}")
+    positions = [rule_lines[marker] for marker in ordered_markers]
     if positions != sorted(positions):
         fail("required routing rules are out of order")
 
@@ -340,6 +371,8 @@ def validate_config() -> None:
         fail("port-wide UDP 3478 direct rule can bypass ChatGPT Voice proxying")
     if "rule/Shadowrocket/WeChat/WeChat.list" in config_text:
         fail("Shadowrocket WeChat list includes broad USER-AGENT routes; use the scoped list")
+    if "rule/Shadowrocket/China/China.list" in active_text:
+        fail("Shadowrocket China list includes broad WeChat and QQ USER-AGENT routes")
 
     first_remote_resource = min(
         config_text.index("RULE-SET,https://raw.githubusercontent.com/"),
