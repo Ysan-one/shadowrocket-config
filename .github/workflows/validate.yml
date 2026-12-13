@@ -39,5 +39,10 @@ jobs:
       - name: Run offline regression tests
         run: python -B -m unittest discover -s tests
 
-      - name: Validate maintained files and pinned feeds
-        run: python -B scripts/maintain.py
+      - name: Check pinned feeds and preview updates for pull requests
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python -B scripts/maintain.py --preview
+          else
+            python -B scripts/maintain.py
+          fi

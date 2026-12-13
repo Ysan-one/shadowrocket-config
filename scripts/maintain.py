@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
+import time
 
 import check_routes
 from feed_policy import FEEDS, PROJECT, REVISION, revisions
@@ -63,13 +64,28 @@ def check_transitions(before, after) -> None:
             raise ValueError(f"{host} changed policy from {old.policy} to {new.policy}")
 
 
+def upstream_head(repo: str) -> str:
+    """Use public Git refs rather than the shared Actions runner's anonymous REST quota."""
+    ref = "refs/heads/master"
+    command = ["git", "ls-remote", "--exit-code", "--refs", f"https://github.com/{repo}.git", ref]
+    for attempt in range(3):
+        try:
+            output = subprocess.check_output(command, text=True, timeout=25)
+            break
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+    sha, _, name = output.strip().partition("\t")
+    if not REVISION.fullmatch(sha) or name != ref:
+        raise ValueError(f"unexpected Git revision for {repo}")
+    return sha
+
+
 def propose(config: str, refs: dict[str, str], data: dict[str, str], rules: dict, routes, conflicts: set):
     latest = dict(refs)
     for repo in refs.keys() - {PROJECT}:
-        sha = voice.fetch_json(f"https://api.github.com/repos/{repo}/commits/master")["sha"]
-        if not REVISION.fullmatch(sha):
-            raise ValueError(f"unexpected Git revision for {repo}")
-        latest[repo] = sha
+        latest[repo] = upstream_head(repo)
     revised = data.copy()
     if latest != refs:
         # Read all parts of a provider from the same commit, even if master moves.

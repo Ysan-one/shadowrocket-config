@@ -162,6 +162,15 @@ class FeedTests(unittest.TestCase):
         with patch("official_domains.fetch_bytes", return_value=b"<html>unavailable</html>"):
             self.assertEqual(len(official_domains.review(None)), 3)
 
+    def test_upstream_revision(self):
+        sha = "a" * 40
+        ref = "refs/heads/master"
+        with patch("maintain.subprocess.check_output", return_value=f"{sha}\t{ref}\n"):
+            self.assertEqual(maintain.upstream_head(FEEDS[1].repo), sha)
+        for malformed in ("", "garbage\t" + ref, sha + "\trefs/heads/unexpected"):
+            with patch("maintain.subprocess.check_output", return_value=malformed), self.assertRaises(ValueError):
+                maintain.upstream_head(FEEDS[1].repo)
+
     def test_candidate_only_updates_relevant_provider(self):
         feed = FEEDS[5]
         rules = [("DOMAIN", f"t{i}.example") for i in range(25)]
@@ -171,12 +180,12 @@ class FeedTests(unittest.TestCase):
         new_sha = "d" * 40
         empty = routing.Routes("[Rule]\nFINAL,DIRECT", {})
 
-        def head(url):
-            repo = url.split("/repos/")[1].split("/commits/")[0]
-            return {"sha": new_sha if repo == feed.repo else REFS[repo]}
+        def head(repo):
+            return new_sha if repo == feed.repo else REFS[repo]
 
         proposed = "\n".join(",".join(row) for row in rules + [("DOMAIN", "new.example")])
-        with patch("maintain.voice.fetch_json", side_effect=lambda url: {} if url == voice.DEFAULT_SOURCE else head(url)), \
+        with patch("maintain.upstream_head", side_effect=head), \
+                patch("maintain.voice.fetch_json", return_value={}), \
                 patch("maintain.voice.render", return_value=VOICE), \
                 patch("maintain.voice.fetch_bytes", return_value=proposed.encode()), \
                 patch("maintain.assess", return_value=(old, empty, set())) as assess, patch("maintain.report"):
