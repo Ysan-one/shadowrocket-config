@@ -25,6 +25,26 @@ https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/Shadowrocket
 
 V2 中的 ChatGPT Voice IP 来自 OpenAI 官方 `chatgpt-voice.json`。GitHub Actions 每天检查一次；只有官方 IP 发生变化时才会更新 `rules/ChatGPT-Voice.list`。语音优先使用 UDP 3478，代理节点需要支持 UDP 才能获得更好的通话质量。
 
+## 淘宝闪购、外卖和打车优先直连
+
+更新并启用 V2，将 Shadowrocket 首页的“全局路由”设为“配置”。重新打开点餐或打车 App 后，打开活动页、刷新收货地址或选择上车点，在请求记录中查看对应域名是否命中 `DIRECT`。
+
+| 场景 | 可核对的域名示例 |
+| --- | --- |
+| 淘宝闪购（饿了么）、淘宝活动与安全中心 | `taobaoshangou.ele.me`、`client-api.ele.me`、`security-center.ele.me`、`acs.m.taobao.com`、`fourier.taobao.com` |
+| 美团外卖、京东外卖与配送 | `waimai.meituan.com`、`verify.meituan.com`、`www.jddj.com`、`www.imdada.cn` |
+| 滴滴、花小猪、曹操、T3、哈啰等 | `gwp.xiaojukeji.com`、`hxz.hongyibo.com.cn`、`mobile.caocaokeji.cn`、`www.t3go.cn`、`m.hellobike.com` |
+| 高德、腾讯和百度定位 | `apilocate.amap.com`、`apis.map.qq.com`、`loc.map.baidu.com` |
+| 支付、号码认证和设备校验 | `mobilegw.alipay.com`、`pay.weixin.qq.com`、`wallet.95516.com`、`wap.cmpassport.com`、`ynuf.aliapp.org` |
+
+V2 把上述服务的直连规则放在代理关键词和广告名单之前。淘宝闪购的几个核心域名还通过 `skip-proxy` 跳过系统 HTTP 代理接口，交给 Shadowrocket 的 TUN 接口按 `DIRECT` 连接。淘宝、京东、支付宝等共用域名的活动弹层、广告和统计请求也可能恢复。其他域名继续按原规则分流。单独安装的模块优先级可能高于本配置。
+
+为避免直连域名在 DNS 解析失败后改走代理，V2 关闭了 `dns-direct-fallback-proxy`。这是全局设置。所有直连域名在国内主、备用 DNS 都失败时会连接失败。已指定 `PROXY` 和远程 DNS 的服务继续按原策略连接。
+
+规则按域名匹配。新接口、第三方域名和仅有 IP 的连接需要结合真机记录核对。直连不会关闭系统 VPN、改变定位或关闭平台安全校验，也不能保证领券资格。
+
+[淘宝闪购官网](https://taobaoshangou.ele.me/) · [淘宝闪购第三方 SDK 说明](https://h5.ele.me/legal-agreement/terms/suit_bu1_other/suit_bu1_other202106161716_65049.html) · [淘宝闪购规则中心](https://h5.ele.me/alsc-risk-rule-center-fe) · [AdvertisingLite 域名名单](https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/AdvertisingLite/AdvertisingLite_Domain.list) · [Shadowrocket 参数与规则优先级说明](https://github.com/LOWERTOP/Shadowrocket#规则优先级)
+
 ## Claude Duet 使用配置分流
 
 App Store ID `6803276000` 对应 Claude Duet。Apple 的通用链接记录确认，iOS 的邮件登录和邀请链接使用 `claude.ai` 与 `claude.app`。V2 对这两个域名及其子域优先使用 `PROXY` 与远程 DNS，覆盖 Claude 官方文档列出的动态预览地址 `*.livepreview.claude.app`。[App Store](https://apps.apple.com/us/app/claude-duet-by-anthropic/id6803276000) · [Apple 的 claude.ai 关联记录](https://app-site-association.cdn-apple.com/a/v1/claude.ai) · [Apple 的 claude.app 关联记录](https://app-site-association.cdn-apple.com/a/v1/claude.app) · [Claude 网络要求](https://code.claude.com/docs/en/desktop#network-access-requirements)
@@ -66,7 +86,7 @@ Muse 的手机 App 和网页会[直接连接个人云端虚拟机](https://resea
 
 ## 使用原则
 
-- 广告和跟踪域名继续使用 `REJECT`。
+- 未命中优先规则的广告和跟踪域名继续使用 `REJECT`。
 - GFW 黑名单中的站点使用 `PROXY`。
 - RevenueCat 的 `api.revenuecat.com` 和官方备用接口 `api.rc-backup.com` 在广告规则之前使用 `PROXY` 与远程 DNS，改善会员状态、购买验证和恢复购买的连接可靠性；仅匹配这两个接口，不改变 App Store 下载或 iCloud 同步的分流。
 - ChatGPT/OpenAI 的登录、接口、静态资源、WebSocket、iOS 设备校验和 Google 登录链路统一使用 `PROXY` 与远程 DNS，避免规则模式下混用大陆直连 IP 和代理 IP。
@@ -85,7 +105,7 @@ Muse 的手机 App 和网页会[直接连接个人云端虚拟机](https://resea
 - Apple 播客的苹果目录、封面、进度同步、苹果 CDN 和常见第三方节目托管平台使用 `DIRECT`；播客广告规则仍然优先于平台直连规则。
 - 神州租车、雪球、主要中国大陆银行、银联和互联网银行的核心域名放在广告规则之前显式 `DIRECT`；雪球另有专用远程列表补充相关证券和基金域名。
 - 微信图片、视频、文件、支付、小程序及语音/视频通话使用专用域名和腾讯微信 ASN 规则提前锁定为 `DIRECT`，避免未来通用海外名单变化误占代理流量；列表不含宽泛的微信 `USER-AGENT` 规则，因此不会把微信内打开的所有海外网页强制直连。
-- 国内 App 开屏广告和常见广告 SDK 使用 AdvertisingLite 远程规则在本机 `REJECT`，并为闲鱼、淘宝固定补充优酷广告、淘宝广告统计和活动弹层域名；不启用 MITM、不安装解密证书。
+- 国内 App 开屏广告和常见广告 SDK 使用 AdvertisingLite 远程规则在本机 `REJECT`，另保留两条优酷广告拦截规则。配置不启用 MITM，无需安装解密证书。
 - 未匹配的站点最终使用 `DIRECT`。
 - 百度、哔哩哔哩、高德、淘宝、微信、京东、国内视频、夸克等常用国内服务设置了显式 `DIRECT` 保护。
 
@@ -103,7 +123,7 @@ Apple 播客与 Apple TV 不同：公开播客的 RSS 和音频文件可以由�
 
 广告规则不会专门处理 YouTube 视频广告，也不包含 YouTube、Googlevideo 或 YTImg 等正常播放域名。命中广告规则的请求会在设备本地拒绝，不会消耗代理流量。个别 App 如果因误拦出现登录、支付或页面加载异常，应为对应域名增加直连白名单。
 
-闲鱼和淘宝的纯域名广告规则不会封锁 `acs.m.goofish.com`、`acs.m.taobao.com` 等主业务接口，因此不会为了去广告牺牲商品、聊天、登录和下单功能。代价是通过这些第一方接口下发或已经缓存到设备里的开屏广告无法保证完全去除；这是“不安装解密证书”模式的能力边界。
+为保留淘宝闪购的活动入口，`unitacs.m.taobao.com` 和 `poplayer.template.alibaba.com` 已改为优先直连。通过共用接口下发的广告或设备上已有的缓存仍可能显示。
 
 ## 检测到代理的国内 App
 
