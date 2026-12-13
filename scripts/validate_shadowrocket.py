@@ -3,14 +3,23 @@
 
 from __future__ import annotations
 
-from fnmatch import fnmatchcase
-import ipaddress
 from pathlib import Path
 import sys
 from urllib.parse import unquote
 
+from feed_policy import FEEDS, PROJECT, revisions
+from update_chatgpt_voice import read_voice
+
 
 CONFIG = Path("Shadowrocket-v2.conf")
+PRIORITY = Path(__file__).with_name("priority-direct.txt")
+DIRECT_CLIENTS = {
+    "中国工商银行*", "京东到家*", "企业微信*", "优酷*", "即刻*", "网易云音乐*",
+    "*Vainglory*", "AdBlock*", "Best Trace*", "MegaWerewolf*", "Microsoft*", "Moke*",
+    "NeteaseMusic*", "RemotePlay*", "TIM*", "TeamViewer*", "WebTorrent*", "YYeTs*",
+    "arrowio*", "balls*", "cmb*", "cmblife*", "eusoft_ting_en_iphone", "hearthstone*",
+    "hide*", "ting_en",
+}
 UPDATE_URL = "https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/Shadowrocket-v2.conf"
 VOICE_RULES = Path("rules/ChatGPT-Voice.list")
 VOICE_RULE_URL = "https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/rules/ChatGPT-Voice.list"
@@ -135,26 +144,26 @@ def validate_local_services(general: list[tuple[int, str]], rules: list[tuple[in
     validate_first_routes(rules, hosts, ["DIRECT"])
 
 
-def validate_wild_rift_paths(rules: list[tuple[int, str]]) -> None:
-    # Exercise the apex and a child of each domain used for rotating service hosts.
-    suffixes = {
-        "lolm.qq.com", "lol.qq.com", "leagueoflegends.cn", "wrl.qq.com", "gamecenter.qq.com",
-        "msdk.qq.com", "msdkpass.com", "ptlogin2.qq.com", "gcloud.qq.com", "gcloudcs.com",
-        "gcloudsdk.com", "gcloudsvcs.com", "gclouddolphin.com", "tencent-gcloud.com",
-        "gamedl.qq.com", "game.gtimg.cn", "gvoice.qq.com", "qcloudgme.com",
-    }
-    hosts = {
-        "lolm.lv.game.qq.com", "lolm.icreate.qq.com", "lol.sw.game.qq.com", "mlol.qt.qq.com",
-        "apps.game.qq.com", "ams.game.qq.com", "gameact.qq.com", "static.gametalk.qq.com",
-        "trpc.gamecenter.qq.com", "ssl.ptlogin2.qq.com", "openmobile.qq.com", "graph.qq.com",
-        "login.game.qq.com", "milo.qq.com", "open.mobile.qq.com", "cgi.connect.qq.com",
-        "kf.qq.com", "kf-ui.cdn-go.cn",
-        "open.weixin.qq.com", "game.weixin.qq.com", "js.aq.qq.com", "pub.idqqimg.com",
-        "ossweb-img.qq.com", "gpcd.gtimg.cn", "vm.gtimg.cn", "tc-cn-pub-1258390525.file.myqcloud.com",
-        "tcloud.tim.qq.com", "yun.tim.qq.com", "gmeconf.qcloud.com", "gmeosconf.qcloud.com",
-        "gmespeech.qcloud.com", "sg.global.gme.qcloud.com", "qcloud.rtc.qq.com", "rtc.qcloud.qq.com",
-    }
-    validate_first_routes(rules, hosts | suffixes | {"test." + s for s in suffixes}, ["DIRECT"])
+def priority_domains() -> set[str]:
+    return {item for _, line in active_lines(PRIORITY) for item in line.split()}
+
+
+def validate_priority(rules: list[tuple[int, str]]) -> None:
+    # Keep an independent inventory so even removal of the last rule is detected.
+    expected = set()
+    hosts = set()
+    for entry in priority_domains():
+        host = entry.lstrip(".")
+        suffix = entry.startswith(".")
+        expected.add(f"{'DOMAIN-SUFFIX' if suffix else 'DOMAIN'},{host},DIRECT")
+        hosts.add(host)
+        if suffix:
+            hosts.add("test." + host)
+    missing = expected - {line for _, line in rules[:len(expected)]}
+    if missing:
+        fail(f"missing or displaced priority rules: {sorted(missing)}")
+    validate_first_routes(rules, hosts, ["DIRECT"])
+    validate_first_routes(rules, {"ssl.ptlogin2.qq.com", "trpc.gamecenter.qq.com"}, ["DIRECT"])
 
     # International Riot Mobile account traffic must keep its own policy.
     validate_first_routes(
@@ -172,9 +181,16 @@ def validate_config() -> None:
 
     rule_index = next(index for index, (_, line) in enumerate(lines) if line == "[Rule]")
     rules = [(number, line) for number, line in lines[rule_index + 1 :] if not line.startswith("[")]
-    if not rules or rules[-1][1] != "FINAL,DIRECT":
+    if not rules or rules[-1][1] != "FINAL,DIRECT" or sum(s.startswith("FINAL,") for _, s in rules) != 1:
         fail("FINAL,DIRECT must be the last rule")
 
+    try:
+        refs = revisions([line for _, line in rules])
+    except ValueError as error:
+        fail(str(error))
+    # Match markers against provider paths, independent of the reviewed commit IDs.
+    aliases = {f.rule(refs[f.repo]): f.rule("master") for f in FEEDS if f.repo != PROJECT}
+    rules = [(n, aliases.get(line, line)) for n, line in rules]
     seen: dict[tuple[str, str], tuple[int, str]] = {}
     for number, line in rules:
         fields = [field.strip() for field in line.split(",")]
@@ -190,16 +206,6 @@ def validate_config() -> None:
         if fields[2] not in POLICIES:
             fail(f"{CONFIG}:{number}: unsupported policy {fields[2]}")
 
-        # The old China feed also matched external pages opened in WeChat and QQ.
-        if rule_type == "USER-AGENT" and fields[2] == "DIRECT":
-            pattern = unquote(fields[1]).lower()
-            clients = (
-                "wechat/8.0", "micromessenger/8.0", "micromessenger client",
-                "micromessengerclient/8.0", "qq/9.0",
-            )
-            if any(fnmatchcase(client, pattern) for client in clients):
-                fail(f"{CONFIG}:{number}: route WeChat and QQ links by destination")
-
         key = (rule_type, fields[1].lower())
         if key in seen:
             previous_number, previous_policy = seen[key]
@@ -210,7 +216,7 @@ def validate_config() -> None:
         seen[key] = (number, fields[2])
 
     validate_local_services(lines[:rule_index], rules)
-    validate_wild_rift_paths(rules)
+    validate_priority(rules)
     validate_claude_mobile_paths(rules)
     validate_first_routes(
         rules, {"searchgpt.com", "sora.com", "www.sora.com"}, ["PROXY", "force-remote-dns"]
@@ -295,6 +301,7 @@ def validate_config() -> None:
         ("DOMAIN-SUFFIX", "unionpay.com"): "DIRECT",
         ("DOMAIN-SUFFIX", "bilibili.com"): "DIRECT",
         ("DOMAIN-SUFFIX", "quark.cn"): "DIRECT",
+        ("DOMAIN-SUFFIX", "qq.com"): "DIRECT",
         ("RULE-SET", WECHAT_RULE_URL.lower()): "DIRECT",
         ("RULE-SET", ADULT_RULE_URL.lower()): "PROXY",
     }
@@ -343,6 +350,7 @@ def validate_config() -> None:
         "DOMAIN-SUFFIX,fansly.com,PROXY,force-remote-dns",
         f"RULE-SET,{ADULT_RULE_URL},PROXY",
         "RULE-SET,https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/Apple-Podcasts-Direct.list,DIRECT",
+        "DOMAIN-SUFFIX,qq.com,DIRECT",
         "DOMAIN-SUFFIX,ucweb.com,DIRECT",
         f"RULE-SET,{CHINA_RULE_URL},DIRECT",
         "RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Proxy/Proxy.list,PROXY",
@@ -354,6 +362,13 @@ def validate_config() -> None:
     positions = [rule_lines[marker] for marker in ordered_markers]
     if positions != sorted(positions):
         fail("required routing rules are out of order")
+
+    client_rules = [(n, unquote(line)) for n, line in rules if line.startswith("USER-AGENT,")]
+    required_clients = {f"USER-AGENT,{name},DIRECT" for name in DIRECT_CLIENTS}
+    if (len(client_rules) != len(required_clients)
+            or {line for _, line in client_rules} != required_clients
+            or any(not positions[-2] < n < positions[-1] for n, _ in client_rules)):
+        fail("client rules changed or moved outside the China / Proxy boundary")
 
     if "DOMAIN-SUFFIX,ls.apple.com,DIRECT" in config_text:
         fail("broad ls.apple.com direct rule can bypass Apple AI region checks")
@@ -386,20 +401,10 @@ def validate_config() -> None:
 
 
 def validate_voice_rules() -> None:
-    networks = []
-    for number, line in active_lines(VOICE_RULES):
-        fields = [field.strip() for field in line.split(",")]
-        if len(fields) != 3 or fields[2] != "no-resolve":
-            fail(f"{VOICE_RULES}:{number}: invalid voice rule")
-        expected_type = "IP-CIDR6" if ":" in fields[1] else "IP-CIDR"
-        if fields[0] != expected_type:
-            fail(f"{VOICE_RULES}:{number}: wrong rule type")
-        networks.append(ipaddress.ip_network(fields[1], strict=True))
-
-    if not 1 <= len(networks) <= 2048:
-        fail(f"unexpected ChatGPT Voice rule count: {len(networks)}")
-    if len(networks) != len(set(networks)):
-        fail("ChatGPT Voice list contains duplicates")
+    try:
+        read_voice(VOICE_RULES.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as error:
+        fail(f"{VOICE_RULES}: {error}")
 
 
 def validate_podcast_rules() -> None:

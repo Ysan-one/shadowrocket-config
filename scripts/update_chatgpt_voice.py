@@ -4,11 +4,15 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
+import gzip
 import ipaddress
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import urllib.request
 
 
@@ -16,31 +20,99 @@ DEFAULT_SOURCE = "https://openai.com/chatgpt-voice.json"
 DEFAULT_OUTPUT = Path("rules/ChatGPT-Voice.list")
 
 
-def fetch_json(url: str) -> dict:
+def fetch_bytes(url: str, limit: int = 4_000_000) -> bytes:
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "shadowrocket-config-updater/1.0"},
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+    for delay in (0, 2, 5):
+        time.sleep(delay)
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                data = response.read(limit + 1)
+                if data[:2] == b"\x1f\x8b":
+                    with gzip.GzipFile(fileobj=BytesIO(data)) as compressed:
+                        data = compressed.read(limit + 1)
+                if len(data) > limit:
+                    raise ValueError(f"response too large: {url}")
+                return data
+        except OSError:
+            if delay == 5:
+                raise
+    raise RuntimeError("unreachable")
 
 
-def extract_networks(payload: dict) -> list[ipaddress._BaseNetwork]:
-    networks: set[ipaddress._BaseNetwork] = set()
-    for item in payload.get("prefixes", []):
-        value = item.get("ipv4Prefix") or item.get("ipv6Prefix")
-        if not value:
+def fetch_json(url: str) -> dict:
+    return json.loads(fetch_bytes(url))
+
+
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
+def timestamp(value: str) -> datetime:
+    stamp = datetime.fromisoformat(value)
+    if stamp.tzinfo is None or len(value.splitlines()) != 1:
+        raise ValueError("invalid Voice creation time")
+    return stamp
+
+
+def checked(networks: list[Network]) -> set[Network]:
+    if not 600 <= len(networks) <= 2048:
+        raise ValueError(f"unexpected Voice prefix count: {len(networks)}")
+    if len(set(networks)) != len(networks):
+        raise ValueError("duplicate Voice addresses")
+    for net in networks:
+        if net.num_addresses != 1 or not net.network_address.is_global:
+            raise ValueError(f"review required for non-public or non-host Voice prefix: {net}")
+    return set(networks)
+
+
+def extract_networks(payload: dict) -> list[Network]:
+    networks = []
+    for item in payload["prefixes"]:
+        keys = {"ipv4Prefix", "ipv6Prefix"}.intersection(item)
+        if len(keys) != 1:
+            raise ValueError("invalid Voice entry")
+        key = keys.pop()
+        net = ipaddress.ip_network(item[key], strict=True)
+        if key != f"ipv{net.version}Prefix":
+            raise ValueError("Voice address family mismatch")
+        networks.append(net)
+    return sorted(checked(networks), key=lambda n: (n.version, int(n.network_address)))
+
+
+def read_voice(content: str) -> tuple[datetime, set[Network]]:
+    lines = content.splitlines()
+    [created] = [s.removeprefix("# SOURCE-CREATION-TIME: ") for s in lines
+                 if s.startswith("# SOURCE-CREATION-TIME: ")]
+    networks = []
+    for line in lines:
+        if not line or line.startswith("#"):
             continue
-        networks.add(ipaddress.ip_network(value, strict=True))
+        kind, prefix, option = line.split(",")
+        net = ipaddress.ip_network(prefix, strict=True)
+        expected = "IP-CIDR6" if net.version == 6 else "IP-CIDR"
+        if kind != expected or option != "no-resolve":
+            raise ValueError(f"invalid Voice rule: {line}")
+        networks.append(net)
+    if f"# TOTAL: {len(networks)}" not in lines:
+        raise ValueError("Voice count does not match its header")
+    return timestamp(created), checked(networks)
 
-    if not 1 <= len(networks) <= 2048:
-        raise ValueError(f"unexpected prefix count: {len(networks)}")
-    return sorted(networks, key=lambda network: (network.version, int(network.network_address), network.prefixlen))
+
+def validate_change(previous: str, proposed: str) -> None:
+    current_time, current = read_voice(previous)
+    new_time, new = read_voice(proposed)
+    if new_time < current_time or (new_time == current_time and current != new):
+        raise ValueError("stale or inconsistent Voice snapshot")
+    if len(current - new) * 5 > len(current) or len(new - current) * 2 > len(current):
+        raise ValueError(f"review Voice change: +{len(new - current)} -{len(current - new)}")
 
 
 def render(payload: dict, source: str) -> str:
     networks = extract_networks(payload)
-    creation_time = payload.get("creationTime", "unknown")
+    creation_time = payload["creationTime"]
+    timestamp(creation_time)
     lines = [
         "# NAME: ChatGPT Voice",
         f"# SOURCE: {source}",
@@ -77,7 +149,10 @@ def main() -> None:
     arguments = parser.parse_args()
 
     payload = fetch_json(arguments.source)
-    changed = write_if_changed(arguments.output, render(payload, arguments.source))
+    content = render(payload, arguments.source)
+    if arguments.output.exists():
+        validate_change(arguments.output.read_text(encoding="utf-8"), content)
+    changed = write_if_changed(arguments.output, content)
     print(f"{'updated' if changed else 'unchanged'}: {arguments.output}")
 
 

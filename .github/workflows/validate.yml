@@ -4,12 +4,16 @@ on:
   push:
     paths:
       - "Shadowrocket-v2.conf"
+      - "Apple-Podcasts-Direct.list"
+      - "tests/**"
       - "rules/**"
       - "scripts/**"
       - ".github/workflows/**"
   pull_request:
     paths:
       - "Shadowrocket-v2.conf"
+      - "Apple-Podcasts-Direct.list"
+      - "tests/**"
       - "rules/**"
       - "scripts/**"
       - ".github/workflows/**"
@@ -20,14 +24,20 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - name: Validate maintained files
-        run: python scripts/validate_shadowrocket.py
+      - name: Run offline regression tests
+        run: python -B -m unittest discover -s tests
+
+      - name: Validate maintained files and pinned feeds
+        run: python -B scripts/maintain.py

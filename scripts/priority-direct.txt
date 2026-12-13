@@ -1,0 +1,62 @@
+# Independent test fixtures. A leading dot covers the apex and all subdomains.
+# 淘宝闪购（饿了么）、蜂鸟配送和口碑
+.ele.me .ele.to .eleme.cn .eleme.com.cn .eleme.io .elenet.me .elemecdn.cn .elemecdn.com
+.doservice.com .fengniaojipei.net .fengniaopaotui.cn .fengniaozhongbao.cn .xingxuanwaimai.com
+.xyzele.com .youcaishop.cn .koubei.com
+# 淘宝、天猫和闪购共用登录、活动、领券与资源域名
+.taobao.com .taobao.cn .taobao.net .taobaocdn.com .tmall.com .tb.cn .tbcdn.cn .alicdn.com
+.alicdn.net poplayer.template.alibaba.com
+# 闪购网页和规则中心引用的监测主机，仅匹配实际引用的主机名
+s-gm.mmstat.com log.mmstat.com wgo.mmstat.com arms-retcode.aliyuncs.com
+# 美团外卖、小象超市、大众点评、京东外卖和京东秒送
+.meituan.com .meituan.net .sankuai.com .mtyun.com api.neixin.cn .baobaoaichi.cn .dianping.com
+.dpfile.com .jd.com .jddj.com .imdada.cn .jdcdn.com .360buyimg.com .7fresh.com
+# 生鲜到家和同城配送
+.freshhema.com .freshippo.com .hemaos.com .100.me .ddxq.mobi .ddmc.mobi .dduser.mobi .ddimg.mobi
+.ddmaicai.net .ddfresh.net .ddcorp.net .imaicai.mobi .pupumall.com .pupuapi.com .ishansong.com
+.uupaotui.com .sf-cityrush.com amaptc.sf-express.com festaticdir-cdntc.sf-express.com
+goappic.sf-express.com openic.sf-express.com tcjs.sf-express.com
+# 滴滴、花小猪、小拉、嘀嗒、T3、曹操、首汽、哈啰、享道、如祺、阳光、万顺和萝卜快跑
+.didi.cn .didichuxing.com .diditaxi.com.cn .didiglobal.com .didistatic.com .didialift.com
+.didiopenapi.com .xiaojukeji.com .udache.com .hongyibo.com.cn .xiaolachuxing.com .xlcx.cn
+.didapinche.com .didachuxing.com .t3go.cn .caocaokeji.cn .caocao.com.cn .01zhuanche.com .01zc.cn
+.hellobike.com .hllinks.com .saicmobility.com .ruqimobility.com .jryghq.com .wsecar.com
+.idgdata.baidu.com
+# 高德地图与打车、腾讯位置服务和百度地图
+.amap.com .amap.net .autonavi.com .anav.com .gaode.com .amapauto.com .a-map.cn .a-map.co
+.a-map.link .a-map.vip .map.qq.com .mapapi.qq.com .lbs.qq.com .map.wap.qq.com .map.gtimg.com
+.lbs.gtimg.com .map-tencent.com .map-tencent.cn
+# 百度地图开放平台文档的脚本和样式文件
+mapopen-docs-assets.bj.bcebos.com .map.baidu.com .lbs.baidu.com .lbsyun.baidu.com .map.bdimg.com
+.map.bdstatic.com
+# 支付宝、微信支付与小程序、京东支付和云闪付
+.alipay.com .alipay.cn .alipay.com.cn .alipay.net .alipaydns.com .alipayobjects.com .yidun.com
+.tenpay.com .pay.weixin.qq.com .wxpay.qq.com .servicewechat.com .serviceweixin.com .jdpay.com
+.95516.com
+# 阿里安全和三家运营商的本机号码认证
+passport.alibaba.com acookie.alibaba.com ynuf.alibaba.com ynuf.aliapp.org acjs.aliyun.com
+cf.aliyun.com .hzchengdun.com .hzchengdun.net .alibabachengdun.com .alibabachengdun.net
+.captcha.aliyuncs.com .captcha.cn-shanghai.aliyuncs.com .dypnsapi.aliyuncs.com .cmpassport.com
+.opencloud.wostore.cn .wosms.cn
+# 天翼账号与本机号码认证门户，包括从 189.cn 跳转的两个入口
+id.189.cn id.dlife.cn e.dlife.cn .e.189.cn
+# 国内验证码和设备风险校验正常联网，不拦截验证请求
+.captcha.qq.com .captcha.qcloud.com .captcha.gtimg.com rce.tencentrio.com cloudcache.tencentcs.com
+.geetest.com .geevisit.com .gsensebot.com .dun.163.com .dun.163yun.com cstaticdun.126.net
+.tongdun.cn .fraudmetrix.cn .ishumei.com .fengkongcloud.com .shuzilm.cn
+# 官网页面、游戏内活动、掌上英雄联盟及国服赛事
+.lolm.qq.com .lol.qq.com .leagueoflegends.cn .wrl.qq.com lolm.lv.game.qq.com lolm.icreate.qq.com
+lol.sw.game.qq.com mlol.qt.qq.com apps.game.qq.com ams.game.qq.com gameact.qq.com
+.gamecenter.qq.com static.gametalk.qq.com
+# 国服活动登录、自助查询、QQ 分享和客服
+login.game.qq.com milo.qq.com open.mobile.qq.com cgi.connect.qq.com kf.qq.com kf-ui.cdn-go.cn
+.msdk.qq.com .msdkpass.com .ptlogin2.qq.com openmobile.qq.com graph.qq.com open.weixin.qq.com
+game.weixin.qq.com js.aq.qq.com pub.idqqimg.com
+# 腾讯 GCloud 游戏服务、启动更新和资源下载
+.gcloud.qq.com .gcloudcs.com .gcloudsdk.com .gcloudsvcs.com .gclouddolphin.com .tencent-gcloud.com
+.gamedl.qq.com .game.gtimg.cn ossweb-img.qq.com gpcd.gtimg.cn vm.gtimg.cn
+tc-cn-pub-1258390525.file.myqcloud.com
+# GVoice 和腾讯云游戏多媒体引擎
+.gvoice.qq.com .qcloudgme.com tcloud.tim.qq.com yun.tim.qq.com gmeconf.qcloud.com
+gmeosconf.qcloud.com gmespeech.qcloud.com sg.global.gme.qcloud.com qcloud.rtc.qq.com
+rtc.qcloud.qq.com
