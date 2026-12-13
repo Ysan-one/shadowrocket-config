@@ -50,21 +50,15 @@ def active_lines(path: Path) -> list[tuple[int, str]]:
     ]
 
 
-def validate_claude_mobile_paths(rules: list[tuple[int, str]]) -> None:
+def validate_first_routes(
+    rules: list[tuple[int, str]], hosts: set[str], expected: list[str]
+) -> None:
     # Check the first matching hostname rule for each hop, not just the presence of a rule.
-    pending = {
-        "claude.ai", "platform.claude.com", "a-api.anthropic.com", "a-cdn.anthropic.com",
-        "mcp-proxy.anthropic.com", "example.frame.claudeusercontent.com",
-        "example.claudemcpcontent.com", "accounts.google.com", "oauth2.googleapis.com",
-        "challenges.cloudflare.com", "claude.new", "www.claude.new", "claude.app",
-        "clau.de", "claude.site", "www.claude.app", "example.livepreview.claude.app",
-        "hcaptcha.com", "js.hcaptcha.com", "newassets.hcaptcha.com",
-        "shop.app", "shop.com", "app.link.com",
-    }
+    pending = hosts.copy()
     for number, line in rules:
         kind, value, *options = (part.strip() for part in line.split(","))
         # The voice list is validated below as no-resolve IP ranges, not hostnames.
-        if kind == "RULE-SET" and value == VOICE_RULE_URL and options == ["PROXY"]:
+        if expected[0] == "PROXY" and line == f"RULE-SET,{VOICE_RULE_URL},PROXY":
             continue
         if kind not in {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD"}:
             break  # Don't guess whether an opaque list or IP rule would match.
@@ -75,14 +69,60 @@ def validate_claude_mobile_paths(rules: list[tuple[int, str]]) -> None:
             or (kind == "DOMAIN-SUFFIX" and host.endswith("." + value))
             or (kind == "DOMAIN-KEYWORD" and value in host)
         }
-        if matched and (
-            kind == "DOMAIN-KEYWORD" or options[0] != "PROXY" or "force-remote-dns" not in options[1:]
-        ):
-            fail(f"{CONFIG}:{number}: unsafe first Claude route for {', '.join(sorted(matched))}")
+        if matched and (kind == "DOMAIN-KEYWORD" or options != expected):
+            fail(f"{CONFIG}:{number}: expected {','.join(expected)} first for {', '.join(sorted(matched))}")
         pending -= matched
         if not pending:
             return
-    fail(f"Claude hosts without an early proxy route and remote DNS: {', '.join(sorted(pending))}")
+    fail(f"missing early {','.join(expected)} route for {', '.join(sorted(pending))}")
+
+
+def validate_claude_mobile_paths(rules: list[tuple[int, str]]) -> None:
+    hosts = {
+        "claude.ai", "platform.claude.com", "a-api.anthropic.com", "a-cdn.anthropic.com",
+        "mcp-proxy.anthropic.com", "example.frame.claudeusercontent.com",
+        "example.claudemcpcontent.com", "accounts.google.com", "oauth2.googleapis.com",
+        "challenges.cloudflare.com", "claude.new", "www.claude.new", "claude.app",
+        "clau.de", "claude.site", "www.claude.app", "example.livepreview.claude.app",
+        "hcaptcha.com", "js.hcaptcha.com", "newassets.hcaptcha.com",
+        "shop.app", "shop.com", "app.link.com",
+    }
+    validate_first_routes(rules, hosts, ["PROXY", "force-remote-dns"])
+
+
+def validate_local_services(general: list[tuple[int, str]], rules: list[tuple[int, str]]) -> None:
+    settings = {}
+    for _, line in general:
+        key, sep, value = line.partition("=")
+        if sep:
+            settings[key.strip().lower()] = value.strip().lower()
+    if settings.get("dns-direct-fallback-proxy") != "false":
+        fail("direct DNS failures must not fall back to the proxy")
+
+    skipped = {item.strip() for item in settings.get("skip-proxy", "").split(",")}
+    core = {"ele.me", "elenet.me", "elemecdn.com", "taobao.com"}
+    for domain in core:
+        if not {domain, "*." + domain} <= skipped:
+            fail(f"missing HTTP proxy exception for {domain} or its subdomains")
+
+    # Include actual AdvertisingLite collisions and the former local REJECT entries.
+    hosts = core | {
+        "taobaoshangou.ele.me", "client-api.ele.me", "newton-api.ele.me", "grand.ele.me",
+        "security-center.ele.me", "agw.elenet.me", "assets.elemecdn.com", "fengniao.ele.me",
+        "acs.m.taobao.com", "unitacs.m.taobao.com", "fourier.taobao.com", "m.tb.cn",
+        "poplayer.template.alibaba.com", "g.alicdn.com", "ynuf.aliapp.org", "acjs.aliyun.com",
+        "waimai.meituan.com", "verify.meituan.com", "dreport.meituan.net", "waimai.sankuai.com",
+        "www.dpfile.com", "www.jddj.com", "mapi.m.jd.com", "www.imdada.cn",
+        "gwp.xiaojukeji.com", "page.udache.com", "common.diditaxi.com.cn", "didichuxing.com",
+        "hxz.hongyibo.com.cn", "www.t3go.cn", "mobile.caocaokeji.cn", "m.hellobike.com",
+        "apilocate.amap.com", "apiinit.amap.com", "restapi.amap.com", "is.autonavi.com",
+        "apis.map.qq.com", "mapapi.qq.com", "loc.map.baidu.com", "lc.map.baidu.com",
+        "amdc.alipay.com", "ynuf.alipay.com", "gw.alipayobjects.com", "pay.weixin.qq.com",
+        "servicewechat.com", "wallet.95516.com", "wap.cmpassport.com", "opencloud.wostore.cn",
+        "e.189.cn", "turing.captcha.qcloud.com", "gcaptcha4.geetest.com", "ac.dun.163yun.com",
+        "fengkongcloud.com", "fraudmetrix.cn", "shuzilm.cn",
+    }
+    validate_first_routes(rules, hosts, ["DIRECT"])
 
 
 def validate_config() -> None:
@@ -120,6 +160,7 @@ def validate_config() -> None:
             )
         seen[key] = (number, fields[2])
 
+    validate_local_services(lines[:rule_index], rules)
     validate_claude_mobile_paths(rules)
 
     required = {
