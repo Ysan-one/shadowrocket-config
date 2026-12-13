@@ -23,7 +23,17 @@ https://raw.githubusercontent.com/Ysan-one/shadowrocket-config/main/Shadowrocket
 5. 在 Shadowrocket 的“设置 → 自动更新 → 配置”中开启自动后台更新。
 6. 在苹果系统“设置 → 通用 → 后台 App 刷新”中允许 Shadowrocket 后台刷新。
 
-V2 中的 ChatGPT Voice IP 来自 OpenAI 官方 `chatgpt-voice.json`。GitHub Actions 每天检查一次；只有官方 IP 发生变化时才会更新 `rules/ChatGPT-Voice.list`。语音优先使用 UDP 3478，代理节点需要支持 UDP 才能获得更好的通话质量。
+ChatGPT Voice 的地址来自 [OpenAI 官方名单](https://openai.com/chatgpt-voice.json)。语音优先使用 UDP 3478，代理节点需支持 UDP 才能获得更好的通话质量。
+
+## 每日检查与恢复
+
+订阅地址保持不变。第三方名单固定到已验证的版本。请保持小火箭的**配置自动更新**开启，这样第三方名单换版时，手机能收到新地址。只刷新节点订阅无法更新配置。
+
+[每日巡检](https://github.com/Ysan-one/shadowrocket-config/actions/workflows/update-chatgpt-voice.yml)计划在北京时间每天 02:23 运行，GitHub 可能延迟调度。工作流下载 10 份名单，检查内容和分流顺序，再对照上游版本。通过检查的名单变更和语音地址变更会一起提交。没有变化时不提交。手动运行默认只预演。
+
+若要临时恢复，在上述页面打开最近一次正常运行，从 Artifacts 下载 `shadowrocket-restore` 开头的压缩包。解压后将 `Shadowrocket-V2-restore.conf` 导入小火箭。恢复配置固定了 10 个名单版本，仍需联网下载这些文件。它不自动跟随主配置更新，恢复正常后选回原 V2 即可。每份备份保留 30 天。
+
+[检查范围、更新保护和测试方法](docs/maintenance.md)
 
 ## 淘宝闪购、外卖和打车优先直连
 

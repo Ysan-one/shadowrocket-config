@@ -1,43 +1,73 @@
-name: Update ChatGPT Voice IPs
+name: Daily Shadowrocket checks and updates
 
 on:
   schedule:
     - cron: "23 18 * * *"
   workflow_dispatch:
+    inputs:
+      preview:
+        description: "Check without publishing changes"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "Shadowrocket-v2.conf"
+      - "Apple-Podcasts-Direct.list"
+      - "rules/**"
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/**"
 
 permissions:
   contents: write
 
 concurrency:
-  group: update-chatgpt-voice
+  group: shadowrocket-maintenance
   cancel-in-progress: false
 
 jobs:
   update:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PUBLISH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.preview) }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: ${{ env.PUBLISH == 'true' }}
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - name: Refresh the official OpenAI voice IP list
-        run: python scripts/update_chatgpt_voice.py
+      - name: Run regression tests
+        run: python -B -m unittest discover -s tests
 
-      - name: Validate Shadowrocket files
-        run: python scripts/validate_shadowrocket.py
-
-      - name: Commit an updated list
+      - name: Verify feeds and prepare candidate
         run: |
-          if git diff --quiet -- rules/ChatGPT-Voice.list; then
-            echo "OpenAI's list is unchanged."
+          mode=--preview
+          if [ "$PUBLISH" = true ]; then mode=--update; fi
+          python -B scripts/maintain.py "$mode" --snapshot Shadowrocket-V2-restore.conf
+
+      - name: Preserve the last validated configuration
+        if: always() && hashFiles('Shadowrocket-V2-restore.conf') != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: shadowrocket-restore-${{ github.run_id }}-${{ github.run_attempt }}
+          path: Shadowrocket-V2-restore.conf
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish validated changes together
+        if: success() && env.PUBLISH == 'true'
+        run: |
+          if git diff --quiet -- Shadowrocket-v2.conf rules/ChatGPT-Voice.list; then
             exit 0
           fi
+          git diff --check
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add rules/ChatGPT-Voice.list
-          git commit -m "Update ChatGPT Voice IPs"
-          git push
+          git add -- Shadowrocket-v2.conf rules/ChatGPT-Voice.list
+          git commit -m "Refresh validated Shadowrocket feeds"
+          git push origin HEAD:main
