@@ -45,6 +45,16 @@ V2 把上述服务的直连规则放在代理关键词和广告名单之前。�
 
 [淘宝闪购官网](https://taobaoshangou.ele.me/) · [淘宝闪购第三方 SDK 说明](https://h5.ele.me/legal-agreement/terms/suit_bu1_other/suit_bu1_other202106161716_65049.html) · [淘宝闪购规则中心](https://h5.ele.me/alsc-risk-rule-center-fe) · [AdvertisingLite 域名名单](https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/AdvertisingLite/AdvertisingLite_Domain.list) · [Shadowrocket 参数与规则优先级说明](https://github.com/LOWERTOP/Shadowrocket#规则优先级)
 
+## 腾讯《英雄联盟手游》国服优先直连
+
+适用于[中国区 App Store 的《英雄联盟手游》](https://apps.apple.com/cn/app/id1455054000)（`com.tencent.lolm`）。更新并启用 V2，首页“全局路由”选择“配置”，再重新打开游戏。可以保持小火箭连接。
+
+国服入口、QQ 和微信授权、游戏内活动、GCloud 更新及腾讯游戏语音相关域名在代理和广告名单之前匹配 `DIRECT`。例如 `lolm.qq.com`、`lolm.lv.game.qq.com`、`game.weixin.qq.com`、`game.gtimg.cn` 和 `gmeconf.qcloud.com`。使用这些共享服务的其他 App 也会直连。Riot Mobile 国际账号接口仍走代理，第三方统计域名仍按广告规则处理。
+
+腾讯游戏语音使用动态 IP。对局或语音连接若只显示 IP，仍按 IP 规则分流，未匹配的流量由 `FINAL,DIRECT` 直连。可在“数据 → 代理”查看登录、更新、对局和语音期间的实际策略。公开网页和 SDK 文档无法覆盖每一局的服务器地址。
+
+[腾讯国服官网](https://lolm.qq.com/main.html) · [Apple 通用链接关联记录](https://app-site-association.cdn-apple.com/a/v1/lolm.qq.com) · [腾讯游戏资源更新](https://gcloud.tencent.com/pages/products/dolphin.html) · [腾讯游戏语音](https://gcloud.tencent.com/pages/products/gvoice.html) · [腾讯云 GME 网络要求](https://www.tencentcloud.com/zh/document/product/607/35232)
+
 ## Claude Duet 使用配置分流
 
 App Store ID `6803276000` 对应 Claude Duet。Apple 的通用链接记录确认，iOS 的邮件登录和邀请链接使用 `claude.ai` 与 `claude.app`。V2 对这两个域名及其子域优先使用 `PROXY` 与远程 DNS，覆盖 Claude 官方文档列出的动态预览地址 `*.livepreview.claude.app`。[App Store](https://apps.apple.com/us/app/claude-duet-by-anthropic/id6803276000) · [Apple 的 claude.ai 关联记录](https://app-site-association.cdn-apple.com/a/v1/claude.ai) · [Apple 的 claude.app 关联记录](https://app-site-association.cdn-apple.com/a/v1/claude.app) · [Claude 网络要求](https://code.claude.com/docs/en/desktop#network-access-requirements)
@@ -96,7 +106,7 @@ Muse 的手机 App 和网页会[直接连接个人云端虚拟机](https://resea
 - `claude.new`、`www.claude.new`、`clau.de` 和旧作品链接 `claude.site` 的第一跳也按主机名精确代理。
 - Gemini、Google 登录及常用图片、视频和资源域名统一使用 `PROXY` 与远程 DNS。
 - Steam 商店、登录、社区、聊天和网页静态资源使用 `PROXY` 与远程 DNS；游戏下载、客户端更新、直播/预告片媒体、用户图片及中国大陆内容节点优先 `DIRECT`，避免大型游戏和视频占用代理额度。游戏服务器流量未做整段代理，继续由直连兜底以降低延迟。
-- Riot Mobile（拳头 App）只将国际账号登录、配置、社交和战绩等小流量接口交给 `PROXY`；中国 App Store 的《英雄联盟手游》资源包、腾讯游戏下载域名以及 Riot/LoL 公共静态资源优先 `DIRECT`，不再使用会误伤国服下载的整个 `riotgames.com` 父域名代理。
+- Riot Mobile 的国际账号登录、配置、社交和战绩接口使用 `PROXY`。腾讯版《英雄联盟手游》国服相关服务、游戏下载和 Riot/LoL 公共静态资源优先 `DIRECT`。
 - Apple Intelligence 和 Siri 的官方核心域名，以及本机记录中的新版 Siri AI 搜索接口 `api-siri-prod.apple.com`、云端处理入口 `ropes.apple.com` 和 `*.apple-carry-relay.cloudflare.com` 都走 `PROXY`；`*.siri.apple.com` 和地区判断主机 `gspe1-ssl.ls.apple.com` 也走代理。三个 iCloud Private Relay 主机及当前有效的三个 Apple DNS/Relay 别名固定走代理，不代理整个 `icloud.com` 或 `apple-dns.net`。使用新版 Siri AI 时请在 Shadowrocket 首页选择稳定的美国节点；分流无法修复苹果云端自身的连接故障。
 - Apple 地图的已确认主机使用 `DIRECT`，但不会把整个 `ls.apple.com` 放行，避免未来未知的 Siri AI 主机从大陆出口连接。
 - FaceTime、iMessage、Apple 推送和 Apple 的 `17.0.0.0/8` 网络使用 `DIRECT`。配置没有使用 UDP 3478 端口级直连，因为 ChatGPT Voice 也会使用这个端口。

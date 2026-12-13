@@ -100,7 +100,7 @@ def validate_local_services(general: list[tuple[int, str]], rules: list[tuple[in
         fail("direct DNS failures must not fall back to the proxy")
 
     skipped = {item.strip() for item in settings.get("skip-proxy", "").split(",")}
-    core = {"ele.me", "elenet.me", "elemecdn.com", "taobao.com"}
+    core = {"ele.me", "elenet.me", "elemecdn.com", "taobao.com", "lolm.qq.com"}
     for domain in core:
         if not {domain, "*." + domain} <= skipped:
             fail(f"missing HTTP proxy exception for {domain} or its subdomains")
@@ -123,6 +123,33 @@ def validate_local_services(general: list[tuple[int, str]], rules: list[tuple[in
         "fengkongcloud.com", "fraudmetrix.cn", "shuzilm.cn",
     }
     validate_first_routes(rules, hosts, ["DIRECT"])
+
+
+def validate_wild_rift_paths(rules: list[tuple[int, str]]) -> None:
+    # Exercise the apex and a child of each domain used for rotating service hosts.
+    suffixes = {
+        "lolm.qq.com", "lol.qq.com", "leagueoflegends.cn", "wrl.qq.com", "gamecenter.qq.com",
+        "msdk.qq.com", "msdkpass.com", "ptlogin2.qq.com", "gcloud.qq.com", "gcloudcs.com",
+        "gcloudsdk.com", "gcloudsvcs.com", "gclouddolphin.com", "tencent-gcloud.com",
+        "gamedl.qq.com", "game.gtimg.cn", "gvoice.qq.com", "qcloudgme.com",
+    }
+    hosts = {
+        "lolm.lv.game.qq.com", "lolm.icreate.qq.com", "lol.sw.game.qq.com", "mlol.qt.qq.com",
+        "apps.game.qq.com", "ams.game.qq.com", "gameact.qq.com", "static.gametalk.qq.com",
+        "trpc.gamecenter.qq.com", "ssl.ptlogin2.qq.com", "openmobile.qq.com", "graph.qq.com",
+        "open.weixin.qq.com", "game.weixin.qq.com", "js.aq.qq.com", "pub.idqqimg.com",
+        "ossweb-img.qq.com", "gpcd.gtimg.cn", "vm.gtimg.cn", "tc-cn-pub-1258390525.file.myqcloud.com",
+        "tcloud.tim.qq.com", "yun.tim.qq.com", "gmeconf.qcloud.com", "gmeosconf.qcloud.com",
+        "gmespeech.qcloud.com", "sg.global.gme.qcloud.com", "qcloud.rtc.qq.com", "rtc.qcloud.qq.com",
+    }
+    validate_first_routes(rules, hosts | suffixes | {"test." + s for s in suffixes}, ["DIRECT"])
+
+    # International Riot Mobile account traffic must keep its own policy.
+    validate_first_routes(
+        rules,
+        {"auth.riotgames.com", "account.riotgames.com", "api.riotgames.com", "pp.riotgames.com", "pvp.net"},
+        ["PROXY", "force-remote-dns"],
+    )
 
 
 def validate_config() -> None:
@@ -161,6 +188,7 @@ def validate_config() -> None:
         seen[key] = (number, fields[2])
 
     validate_local_services(lines[:rule_index], rules)
+    validate_wild_rift_paths(rules)
     validate_claude_mobile_paths(rules)
 
     required = {
@@ -256,13 +284,13 @@ def validate_config() -> None:
         fail("V2 update-url is missing")
 
     ordered_markers = [
+        "DOMAIN-SUFFIX,lolm.qq.com,DIRECT",
         "DOMAIN,raw.githubusercontent.com,PROXY,force-remote-dns",
         "DOMAIN-SUFFIX,githubusercontent.com,PROXY,force-remote-dns",
         "DOMAIN-SUFFIX,steamcontent.com,DIRECT",
         "DOMAIN-SUFFIX,steampowered.com,PROXY,force-remote-dns",
         "DOMAIN-SUFFIX,riotcdn.net,DIRECT",
         "DOMAIN-SUFFIX,leagueoflegends.com,DIRECT",
-        "DOMAIN-SUFFIX,lolm.qq.com,DIRECT",
         "DOMAIN-SUFFIX,auth.riotgames.com,PROXY,force-remote-dns",
         "DOMAIN,api-siri-prod.apple.com,PROXY,force-remote-dns",
         "DOMAIN,ropes.apple.com,PROXY,force-remote-dns",
@@ -294,7 +322,7 @@ def validate_config() -> None:
     ]
     positions = [config_text.index(marker) for marker in ordered_markers]
     if positions != sorted(positions):
-        fail("Apple AI proxy and Apple direct rules are in an unsafe order")
+        fail("required routing rules are out of order")
 
     if "DOMAIN-SUFFIX,ls.apple.com,DIRECT" in config_text:
         fail("broad ls.apple.com direct rule can bypass Apple AI region checks")
