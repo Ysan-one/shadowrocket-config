@@ -21,7 +21,8 @@ EXAMPLES = {
         login.game.qq.com lolm.qq.com gmeconf.qcloud.com gmespeech.qcloud.com kf.qq.com
         ucweb.com www.ucweb.com xueqiu.com patcher.riotgames.com riotcdn.net
         apps.apple.com maps.apple.com gsp-ssl.ls.apple.com music.apple.com icloud.com
-        podcasts.apple.com acast.com steamcontent.com
+        podcasts.apple.com acast.com steamcontent.com gateway.icloud.com apps.mzstatic.com
+        default.fe2.apple-dns.net other.v.aaplimg.com
     """,
     "PROXY": """
         raw.githubusercontent.com chatgpt.com auth.openai.com api.openai.com ios.chat.openai.com
@@ -30,6 +31,8 @@ EXAMPLES = {
         test.claudemcpcontent.com test.livepreview.claude.app js.hcaptcha.com challenges.cloudflare.com
         api.revenuecat.com api.rc-backup.com gemini.google.com aistudio.google.com
         api-siri-prod.apple.com gspe1-ssl.ls.apple.com apple-relay.apple.com mask.icloud.com
+        guzzoni-apple-com.v.aaplimg.com bag-smoot.v.aaplimg.com seed-siri-apple-com.v.aaplimg.com
+        apple-relay.akamaized.net api.smoot.apple.com seed.siri.apple.com ropes.apple.com
         muse.ai test.metaaivm.com meta.ai store.steampowered.com auth.riotgames.com
         account.riotgames.com pvp.net t.me telegram.org notion.so 1password.com tiktok.com
     """,

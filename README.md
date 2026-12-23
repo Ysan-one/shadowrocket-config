@@ -35,6 +35,16 @@ ChatGPT Voice 的地址来自 [OpenAI 官方名单](https://openai.com/chatgpt-v
 
 [检查范围、更新保护和测试方法](docs/maintenance.md)
 
+## Siri AI 连接检查
+
+更新并启用 V2，确认首页「全局路由」为「配置」。用同一节点重试原来失败的问题，在小火箭请求记录里核对对应域名。切换节点前先保存失败时的域名、策略和错误提示，避免把节点变化误判成规则变化。
+
+- [Apple 公布的网络要求](https://support.apple.com/zh-cn/101555)列出 `guzzoni.apple.com`、`*.smoot.apple.com`、`apple-relay.apple.com`、`apple-relay.cloudflare.com`、`apple-relay.fastly-edge.com` 和 `cp4.cloudflare.com`。V2 对这些入口使用 `PROXY` 和远程 DNS。专用云计算和扩展列有 TCP、UDP 443，节点的传输能力也会影响连接。
+- 2026-12-23 核对公共 DNS 时，`guzzoni.apple.com`、`api.smoot.apple.com` 和 `seed.siri.apple.com` 分别指向 `guzzoni-apple-com.v.aaplimg.com`、`bag-smoot.v.aaplimg.com` 和 `seed-siri-apple-com.v.aaplimg.com`。V2 对这三个别名和[社区记录的转发入口](https://github.com/hagezi/dns-blocklists/blob/main/share/apple-private-relay.txt) `apple-relay.akamaized.net` 使用精确匹配。仅当客户端按这些主机名分流时，补充规则才会生效。解析返回别名本身无法证明手机曾经直连。
+- 若显示语言或地区不可用，核对[设备语言、Siri 语言和 Apple 账户地区](https://support.apple.com/en-us/127893)。Apple 说明[中国大陆暂不提供 Siri AI](https://support.apple.com/zh-cn/105037)。若请求已命中代理仍超时，查看 [Apple 系统状态](https://www.apple.com/support/systemstatus/)中的 Siri 和专用云计算，再用另一个支持 UDP 的稳定节点复测。
+
+V2 已内置原 `xpdigital/Apple-Rule` 的核心规则，不再依赖其远程链接。现有 Apple 转发相关的三个精确别名为 `mask-api.fe2.apple-dns.net`、`mask.apple-dns.net` 和 `apple-relay.mask.apple-dns.net`。配置保留 `aaplimg.com` 与 `apple-dns.net` 的直连兜底，不使用全局 `siri` 关键词。
+
 ## 淘宝闪购、外卖和打车优先直连
 
 更新并启用 V2，将 Shadowrocket 首页的“全局路由”设为“配置”。重新打开点餐或打车 App 后，打开活动页、刷新收货地址或选择上车点，在请求记录中查看对应域名是否命中 `DIRECT`。
@@ -133,8 +143,6 @@ Muse 的手机 App 和网页会[直接连接个人云端虚拟机](https://resea
 - 百度、哔哩哔哩、高德、淘宝、微信、京东、国内视频、夸克等常用国内服务设置了显式 `DIRECT` 保护。
 
 V2 使用阿里和腾讯的加密 DoH 作为本地 DNS，并提供局域网 IPv6 绕过；广告过滤使用一份 AdvertisingLite 远程规则。通用中国大陆规则放在通用海外代理规则之前，最终使用 `FINAL,DIRECT` 控制代理流量成本。
-
-原先引用的 `xpdigital/Apple-Rule` 仓库已无法访问。它最后公开的 Apple AI 精简规则所包含的 `guzzoni.apple.com`、`*.smoot.apple.com`、三个 Apple Relay 主机、`cp4.cloudflare.com` 和 `gspe1-ssl.ls.apple.com` 已全部固化在本配置中，因此移除了会返回 404 的远程依赖。V2 另外补入本机实际出现的 `api-siri-prod.apple.com`、`ropes.apple.com` 和 `*.apple-carry-relay.cloudflare.com`，并以 `*.siri.apple.com` 精确兜底。三个指定的 iCloud Private Relay 主机及当前可解析的 `mask-api.fe2.apple-dns.net`、`mask.apple-dns.net`、`apple-relay.mask.apple-dns.net` 也走代理；不会使用范围过大的 `DOMAIN-KEYWORD,siri`，也不会加入当前无法通过公共 DNS 解析的 `mask-api.fe.apple-dns.net` 和 `mask-t.apple-dns.net`。已确认的 Apple 地图主机以及 Apple TV、FaceTime、iMessage、Apple 播客、App Store、系统更新和 iCloud 大流量域名继续优先直连。未识别的 `*.ls.apple.com` 仍保守走代理，以兼顾新版 Siri AI。
 
 这里的 Apple TV 直连指苹果自有系统和内容服务。Apple TV 上的 YouTube、Netflix 等第三方应用仍会按照各自域名的规则决定直连或代理。
 

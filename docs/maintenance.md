@@ -17,7 +17,7 @@
 - 校验名单的引用顺序、来源、策略、格式、最低条数与重复记录。检查域名、后缀、关键词及可见的客户端标识。检查关键代理入口和广告例外，对照当前已知的跨名单优先级，新增冲突或已显式分流的地址在两种明确策略之间切换时停止自动发布。
 - 上游新增条数超过原数量的 50%，或移除超过 20%，需要人工复核。同一批次即使总数相近，也分别计算增删。关键词、IP 段、ASN、客户端和 URL 正则等宽泛匹配出现变化时，也要复核。
 - 语音名单当前只自动接收 600 至 2,048 条不重复的公网单地址前缀。时间倒退、相同时间戳却有不同地址、异常增删、未知格式或更宽网段都将停止更新。上述阈值是本仓库的保护设置，服务商大幅调整格式时应核对来源再修改。
-- 对照[腾讯云中国站 GME](https://cloud.tencent.com/document/product/607/51461)、[OpenAI 网络要求](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps)及 [Claude 桌面网络要求](https://code.claude.com/docs/en/desktop#network-access-requirements)的公开域名。已确认的主机策略错误会阻止发布。页面改版、暂时无法读取或新增域名仅在运行摘要中警告，网页内容不会自动变成分流规则。
+- 对照 [Apple 智能、Siri 与搜索](https://support.apple.com/en-us/101555#aisirisearch)、[腾讯云中国站 GME](https://cloud.tencent.com/document/product/607/51461)、[OpenAI 网络要求](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps)及 [Claude 桌面网络要求](https://code.claude.com/docs/en/desktop#network-access-requirements)的公开域名。已确认的主机策略错误会阻止发布。页面改版、暂时无法读取或新增域名仅在运行摘要中警告，网页内容不会自动变成分流规则。Apple 只检查 Siri 所在的表格，不自动跟踪 DNS 别名。单独维护的 Siri 别名和转发入口必须使用精确主机名、代理和远程 DNS。
 
 域名模拟无法重现手机客户端的模块、DNS、实时 ASN 与 GeoIP、动态对局 IP 或登录后的全部请求。检查器会解析 IP 规则和语音地址，禁止自动引入新的第三方网段。它不解密流量，也不访问用户账号。
 

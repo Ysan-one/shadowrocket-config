@@ -64,6 +64,16 @@ class PolicyTests(unittest.TestCase):
         for revision in ("master", "a" * 40):
             self.assert_rejected(CONFIG.replace(china.rule(REFS[china.repo]), china.rule(revision)))
 
+    def test_siri_exact_routes(self):
+        for host in local.SIRI_EXACT_PROXY:
+            rule = f"DOMAIN,{host},PROXY,force-remote-dns"
+            with self.subTest(host=host):
+                self.assert_rejected(CONFIG.replace(rule + "\n", ""))
+                self.assert_rejected(CONFIG.replace(rule, f"DOMAIN,{host},PROXY"))
+                self.assert_rejected(CONFIG.replace(rule, rule.replace("DOMAIN,", "DOMAIN-SUFFIX,")))
+        direct = "DOMAIN-SUFFIX,aaplimg.com,DIRECT"
+        self.assert_rejected(CONFIG.replace(direct + "\n", "").replace("[Rule]", "[Rule]\n" + direct))
+
     def test_snapshot(self):
         with tempfile.TemporaryDirectory() as directory, patch("maintain.report"):
             target = Path(directory) / "restore.conf"
@@ -160,7 +170,18 @@ class FeedTests(unittest.TestCase):
                   <p>cloud.tim.qq.com</p>上一篇 ignored.example"""
         self.assertEqual(official_domains.extract("Tencent GME", html), {"ok.example"})
         with patch("official_domains.fetch_bytes", return_value=b"<html>unavailable</html>"):
-            self.assertEqual(len(official_domains.review(None)), 3)
+            self.assertEqual(len(official_domains.review(None)), len(official_domains.SOURCES))
+
+    def test_apple_network_section(self):
+        html = """<h2>iCloud</h2><p>gateway.icloud.com</p>
+                  <h2 id="aisirisearch" class="gb-header">Apple Intelligence, Siri, and Search</h2>
+                  <table><tr><td>guzzoni.apple.com</td><td>*.smoot.apple.com</td></tr>
+                  <tr><td>new-relay.example</td><td>443</td></tr></table>
+                  <h2 id="domains">Associated Domains</h2><p>unrelated.example</p>"""
+        self.assertEqual(official_domains.extract("Apple Siri", html),
+                         {"guzzoni.apple.com", "*.smoot.apple.com", "new-relay.example"})
+        for changed in (html.replace("aisirisearch", "renamed"), html.split('<h2 id="domains"')[0]):
+            self.assertEqual(official_domains.extract("Apple Siri", changed), set())
 
     def test_upstream_revision(self):
         sha = "a" * 40
