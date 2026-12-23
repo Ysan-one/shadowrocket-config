@@ -13,6 +13,10 @@ from update_chatgpt_voice import read_voice
 
 CONFIG = Path("Shadowrocket-v2.conf")
 PRIORITY = Path(__file__).with_name("priority-direct.txt")
+SIRI_EXACT_PROXY = {
+    "apple-relay.akamaized.net", "guzzoni-apple-com.v.aaplimg.com",
+    "bag-smoot.v.aaplimg.com", "seed-siri-apple-com.v.aaplimg.com",
+}
 DIRECT_CLIENTS = {
     "中国工商银行*", "京东到家*", "企业微信*", "优酷*", "即刻*", "网易云音乐*",
     "*Vainglory*", "AdBlock*", "Best Trace*", "MegaWerewolf*", "Microsoft*", "Moke*",
@@ -218,6 +222,7 @@ def validate_config() -> None:
     validate_local_services(lines[:rule_index], rules)
     validate_priority(rules)
     validate_claude_mobile_paths(rules)
+    validate_first_routes(rules, SIRI_EXACT_PROXY, ["PROXY", "force-remote-dns"])
     validate_first_routes(
         rules, {"searchgpt.com", "sora.com", "www.sora.com"}, ["PROXY", "force-remote-dns"]
     )
@@ -266,6 +271,7 @@ def validate_config() -> None:
         ("DOMAIN-SUFFIX", "api.riotgames.com"): "PROXY",
         ("DOMAIN-SUFFIX", "pp.riotgames.com"): "PROXY",
         ("DOMAIN", "api-siri-prod.apple.com"): "PROXY",
+        **{("DOMAIN", host): "PROXY" for host in SIRI_EXACT_PROXY},
         ("DOMAIN", "ropes.apple.com"): "PROXY",
         ("DOMAIN-SUFFIX", "apple-carry-relay.cloudflare.com"): "PROXY",
         ("DOMAIN", "guzzoni.apple.com"): "PROXY",
@@ -293,6 +299,7 @@ def validate_config() -> None:
         ("DOMAIN-SUFFIX", "mzstatic.com"): "DIRECT",
         ("DOMAIN-SUFFIX", "icloud-content.com"): "DIRECT",
         ("DOMAIN-SUFFIX", "gateway.icloud.com"): "DIRECT",
+        ("DOMAIN-SUFFIX", "aaplimg.com"): "DIRECT",
         ("DOMAIN-SUFFIX", "apple-dns.net"): "DIRECT",
         ("DOMAIN-SUFFIX", "zuche.com"): "DIRECT",
         ("DOMAIN-SUFFIX", "xueqiu.com"): "DIRECT",

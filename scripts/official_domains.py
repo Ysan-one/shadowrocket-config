@@ -8,6 +8,10 @@ from update_chatgpt_voice import fetch_bytes
 
 
 SOURCES = {
+    "Apple Siri": ("https://support.apple.com/en-us/101555", "PROXY", """
+        guzzoni.apple.com *.smoot.apple.com apple-relay.cloudflare.com
+        apple-relay.fastly-edge.com cp4.cloudflare.com apple-relay.apple.com
+    """),
     "Tencent GME": ("https://cloud.tencent.com/document/product/607/51461", "DIRECT", """
         gmeconf.qcloud.com gmespeech.qcloud.com qcloud.rtc.qq.com rtc.qcloud.qq.com
         tcloud.tim.qq.com yun.tim.qq.com
@@ -52,7 +56,13 @@ class VisibleText(HTMLParser):
 
 
 def extract(name: str, html: str) -> set[str]:
-    if name == "Claude":
+    if name == "Apple Siri":
+        # Keep iCloud, Maps and other unrelated tables out of the Siri baseline.
+        section = html.partition('id="aisirisearch"')[2].partition("</h2>")[2]
+        html, boundary, _ = section.partition("<h2")
+        if not boundary:
+            return set()
+    elif name == "Claude":
         html = html.split('id="network-access-requirements"', 1)[-1]
     parser = VisibleText()
     parser.feed(html)
@@ -61,7 +71,7 @@ def extract(name: str, html: str) -> set[str]:
         text = text.partition("a shared proxy")[0]
     elif name == "OpenAI":
         text = text.partition("responding with unexpected content:")[2].partition("Security software")[0]
-    else:
+    elif name == "Tencent GME":
         text = text.partition("域名白名单")[2].partition("上一篇")[0]
     domains = set(re.findall(r"(?<![\w.-])(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w-])", text.lower()))
     if name == "Tencent GME":

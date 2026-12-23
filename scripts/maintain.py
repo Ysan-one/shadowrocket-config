@@ -150,7 +150,7 @@ def run(preview: bool, update: bool, snapshot: Path | None) -> None:
         print(f"::warning::{warning}")
         report(warning)
     if not warnings:
-        report("腾讯云 GME、OpenAI、Claude 公开网络文档的域名与基准一致")
+        report("Apple Siri、腾讯云 GME、OpenAI、Claude 公开网络文档的域名与基准一致")
 
     candidate, addresses = propose(config, refs, data, rules, routes, conflicts)
     if candidate == config and addresses == data[voice.DEFAULT_OUTPUT.name]:
